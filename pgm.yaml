@@ -1,0 +1,176 @@
+# 1.	Create a simple deployment of the given app with name of your choice and 3 replicas of pods. Check the status of pod by sending request. App should be accessed from outside the cluster.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ms23cs060-nginx-deployment
+  namespace: ms23cs060
+  labels:
+    app: ms23cs060-nginx
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: ms23cs060-nginx
+  template:
+    metadata:
+      labels:
+        app: ms23cs060-nginx
+    spec:
+      containers:
+      - name: nginx
+        image: registry.lab.elarisystems.com/default/nginx
+        ports:
+        - containerPort: 80
+
+# oc new-project ms23cs060
+# oc apply -f p1.yaml
+# oc get pods -n ms23cs060
+# oc expose deployment ms23cs060-nginx-deployment --name=ms23cs060-nginx-service --port=80 -n ms23cs060
+# oc expose service ms23cs060-nginx-service --name=ms23cs060-nginx-route -n ms23cs060
+# oc get route -n ms23cs060
+# curl <route>:80
+
+
+# 2. Demonstrate the updation of image in live container in a pod using command line as well as by updating yaml files
+
+# same pgm as 1
+# using command line
+# oc set image deployment/ms23cs060-nginx-deployment nginx=registry.lab.elarisystems.com/default/httpd -n ms23cs060
+# oc rollout status deployment/ms23cs060-nginx-deployment -n ms23cs060
+# oc expose deployment ms23cs060-nginx-deployment --name=ms23cs060-nginx-service --port=80 -n ms23cs060
+# oc expose service ms23cs060-nginx-service --name=ms23cs060-nginx-route -n ms23cs060
+# oc get pods -n ms23cs060
+# oc describe deploy ms23cs060-nginx-deployment -n ms23cs060 | grep Image
+# curl <route>:80
+
+# using yaml file
+# image: registry.lab.elarisystems.com/default/nginx
+# oc rollout status deployment/ms23cs060-nginx-deployment -n ms23cs060
+# oc expose deployment ms23cs060-nginx-deployment --name=ms23cs060-nginx-service --port=80 -n ms23cs060
+# oc expose service ms23cs060-nginx-service --name=ms23cs060-nginx-route -n ms23cs060
+# oc get pods -n ms23cs060
+# oc describe deploy ms23cs060-nginx-deployment -n ms23cs060 | grep Image
+# curl <route>:80
+
+# 3.		Perform the following.
+# a)	Create 3 pods with names nginx1, nginx2, nginx3. All of them should have the label app=v1 Show all labels of the pods. 
+# oc run ms23cs060-nginx1 --image=registry.lab.elarisystems.com/default/nginx --restart=Never --labels=app=ms23cs060-v1 -n ms23cs060
+# oc run ms23cs060-nginx2 --image=registry.lab.elarisystems.com/default/nginx --restart=Never --labels=app=ms23cs060-v1 -n ms23cs060
+# oc run ms23cs060-nginx3 --image=registry.lab.elarisystems.com/default/nginx --restart=Never --labels=app=ms23cs060-v1 -n ms23cs060
+# oc get po --show-labels -n ms23cs060
+
+# b)	Get only the 'app=v2' pods.
+# oc get po -l app=ms23cs060-v2 -n ms23cs060
+
+# c)	Remove the 'app' label from the pods we created before
+# oc label po ms23cs060-nginx1 ms23cs060-nginx2 ms23cs060-nginx3 app- -n ms23cs060
+# oc get po --show-labels -n ms23cs060
+
+# 4. Create a Pod with ubuntu image and a command to echo “YOUR_NAME” which overrides the default CMD/ENTRYPOINT of the image.
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ubuntu
+  namespace: ms23cs060
+  labels:
+    app: ubuntu
+spec:
+  restartPolicy: Never
+  containers:
+  - name: ubuntu
+    image: registry.lab.elarisystems.com/default/ubuntu
+    command: ["/bin/bash"]
+    args: ["-c","echo Disha"]
+
+# oc apply -f p4.yaml
+# oc get pod ubuntu -n ms23cs060
+# oc logs ubuntu -n ms23cs060
+
+# 5. Create a Pod that runs one container. The configuration file for the Pod defines a command and arguments by using environment variables
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ubuntuenv
+  namespace: ms23cs060
+  labels:
+    app: ubuntuenv
+spec:
+  restartPolicy: Never
+  containers:
+  - name: ubuntuenv
+    image: registry.lab.elarisystems.com/default/ubuntu
+    env:
+    - name: MSG
+      value: "Hello MSRIT"
+    command: ["/bin/echo"]
+    args: ["$(MSG)"]
+
+# oc apply -f dep.yaml
+# oc get pods -n ms23cs060
+# oc logs ubuntuenv -n ms23cs060
+
+# 6. Create a manifest file for creating a pod with 2 containers. Demonstrate container to container communication and display “Ubuntu” container log entry
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: testpod
+spec:
+  containers:
+  - name: c00
+    image: registry.lab.elarisystems.com/default/ubuntu
+    command: ["/bin/bash","-c","while true; do echo ubuntu; sleep 5; done"]
+  - name: c02
+    image: registry.lab.elarisystems.com/default/httpd
+    ports:
+    - containerPort: 80
+
+# oc apply -f
+# oc get pods -n ms23cs060
+# oc exec -n ms23cs060 testpod -it -c c00 -- /bin/bash
+# apt update
+# apt install curl
+# curl localhost:80
+# oc logs testpod -c c00 -n ms23cs060
+# oc delete pod testpod -n ms23cs060
+
+# 7. Create 2 Pods on the same node. Demonstrate Pod to Pod communication through Pod IP
+
+# p1.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: testpod1
+spec:
+  containers:
+  - name: c01
+    image: registry.lab.elarisystems.com/default/nginx
+    ports:
+    - containerPort: 80
+
+# p2.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: testpod2
+spec:
+  containers:
+  - name: c03
+    image: registry.lab.elarisystems.com/default/httpd
+    ports:
+    - containerPort: 80
+
+# oc apply -f p1.yaml p2.yaml
+# oc get pod testpod1 testpod2 -n ms23cs060 -o custom-columns=NAME:metadata.name, IP:status.podIP,NODE:spec.nodeName
+# oc exec -n ms23cs060 testpod1 -it -c c01 -- /bin/bash
+# apt update
+# apt install curl
+# curl <ip>:80
+# curl localhost:80
+#  oc exec -n ms23cs060 testpod2 -it -c c03 -- /bin/bash
+# apt update
+# apt install curl
+# curl <ip>:80
+# curl localhost:80
